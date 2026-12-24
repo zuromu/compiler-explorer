@@ -230,4 +230,17 @@ ${' '.repeat(65530)}x
         const output = parser.process(asm, filters);
         expect(unwrap(output.parsingTime)).toBeLessThan(500); // reported as ms, generous timeout for ci runner
     });
+
+    it('should strip function suffix from C_LINE filenames', () => {
+        const asm = `
+        C_LINE  1,"helper.h::g::0::0"
+        PUBLIC  _g
+_g:
+        ld      hl,1
+`;
+        const output = parser.process(asm, filters);
+        const ldLine = output.asm.find(line => line.text.trim().startsWith('ld'));
+        expect(ldLine?.source?.file).toBe('helper.h');
+        expect(ldLine?.source?.line).toBe(1);
+    });
 });

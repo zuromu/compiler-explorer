@@ -230,4 +230,22 @@ ${' '.repeat(65530)}x
         const output = parser.process(asm, filters);
         expect(unwrap(output.parsingTime)).toBeLessThan(500); // reported as ms, generous timeout for ci runner
     });
+
+    it('strips function suffix from C_LINE file names', () => {
+        const asm = [
+            '\tC_LINE\t1,"example.c"',
+            '._main',
+            '\tld\thl,2',
+            '\tC_LINE\t5,"helper.h::g::0::0"',
+            '._square',
+            '\tld\thl,1',
+            '\tret',
+        ].join('\n');
+        const output = parser.process(asm, {dontMaskFilenames: true});
+        const sources = output.asm
+            .filter(line => line.source)
+            .map(line => ({file: line.source?.file, line: line.source?.line}));
+        expect(sources).toContainEqual({file: 'helper.h', line: 5});
+        expect(sources).not.toContainEqual({file: 'helper.h::g::0::0', line: 5});
+    });
 });

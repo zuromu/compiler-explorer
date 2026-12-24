@@ -1227,4 +1227,31 @@ describe('process() end-to-end', () => {
         expect(result['foo'].some(p => p.name.includes('GlobalOptPass'))).toBe(true);
         expect(result['bar'].some(p => p.name.includes('GlobalOptPass'))).toBe(true);
     });
+
+    it.each(['constructor', 'toString', 'valueOf', '__proto__'])(
+        'should handle a function called %s with and without fullModule',
+        name => {
+            const makeOutput = (annotation: string): ResultLine[] => [
+                {text: `; *** IR Dump Before InstCombinePass on ${name} ***${annotation}`},
+                {text: `define i32 @${name}(i32 %x) {`},
+                {text: '  %a = mul i32 %x, 2'},
+                {text: '}'},
+                {text: `; *** IR Dump After InstCombinePass on ${name} ***${annotation}`},
+                {text: `define i32 @${name}(i32 %x) {`},
+                {text: '  %a = shl i32 %x, 1'},
+                {text: '}'},
+            ];
+
+            const result = parser.process(makeOutput(''), {} as any, {});
+            expect(Object.keys(result)).toEqual([name]);
+            expect(result[name]).toHaveLength(1);
+            expect(result[name][0].before[1].text).toBe('  %a = mul i32 %x, 2');
+            expect(result[name][0].after[1].text).toBe('  %a = shl i32 %x, 1');
+
+            const fullModuleResult = parser.process(makeOutput(`  (function: ${name})`), {} as any, {fullModule: true});
+            expect(Object.keys(fullModuleResult).sort()).toEqual(['<Full Module>', name].sort());
+            expect(fullModuleResult[name]).toHaveLength(1);
+            expect(fullModuleResult['<Full Module>']).toHaveLength(1);
+        },
+    );
 });
